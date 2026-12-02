@@ -1,16 +1,17 @@
 ---
 name: aegro-entrada-nota-fiscal
-requires-cli: 0.30.1
+requires-cli: 0.36.0
 description: >-
   Orquestra a entrada de notas fiscais recebidas da SEFAZ no Aegro pela CLI:
-  lista as notas nao lancadas, apresenta a ficha da nota (resumo identificavel +
-  fornecedor resolvido + consulta SEFAZ), concilia produtos ao catalogo, verifica
-  duplicidade e lanca como conta (bill) ou pedido de compra com vinculo NF-e<->bill.
+  comeca pelo que o agente de lancamento de NF-e deixou pendente (e nunca relanca
+  o que ele lancou), lista as notas nao lancadas, apresenta a ficha da nota
+  (resumo identificavel + fornecedor resolvido + consulta SEFAZ), concilia
+  produtos ao catalogo, verifica duplicidade e lanca como conta (bill) ou pedido de compra com vinculo NF-e<->bill.
   Sempre dry-run antes de execute. Detecta se o usuario e do time Aegro (diario
   de sessao) ou cliente (producao direta). Use quando pedirem "dar entrada em nota fiscal",
   "listar notas nao lancadas", "lancar essa NF-e como conta/pedido", "conciliar os
-  itens da nota"; EN "launch SEFAZ invoice", "give entry to a received invoice". NAO use
-  para lancar conta manual sem nota (use /aegro-lancamento-financeiro), lancamento em
+  itens da nota", "o que o agente de NF-e deixou pendente"; EN "launch SEFAZ
+  invoice", "give entry to a received invoice". NAO use para lancar conta manual sem nota (use /aegro-lancamento-financeiro), lancamento em
   massa por planilha, ou NFS-e municipal (fora do recorte v1 -> revisar na UI).
 ---
 
@@ -54,6 +55,8 @@ usuario** disponivel no contexto da sessao:
   serve para conhecer um comando novo — **nao para provar que o lancamento vai
   valer**: o ambiente e reposto de producao todo dia as 03:15 BRT e o que foi
   lancado la desaparece (ver "Ensaio em staging: o que ele prova").
+  A sessao interna **comeca pelo passo 0**: o que o agente de NF-e ja fez e
+  deixou pendente na fazenda, antes de listar qualquer nota.
 - **Externo — qualquer outro dominio** (cliente operando a propria fazenda):
   opera **direto em producao**. **Nao conduza o cliente a staging** — o ambiente
   existe, nao e segredo, mas nao e o caminho dele. Diario/telemetria nao sao
@@ -97,6 +100,15 @@ Aliases PT entre parenteses. Todos aceitam `--env prod|staging`.
 
 > `preparar` foi **descontinuado** (ensinava o caminho publico sem vinculo
 > NF-e<->bill, ENTRADA-84). Se aparecer, o stub aponta para `launch-bill --dry-run`.
+
+Agente de lancamento de NF-e (grupo `nfe-agent`, so leitura, OAuth, CLI v0.36.0+;
+ver passo 0):
+
+| Comando | O que faz |
+|---|---|
+| `aegro nfe-agent pending --farm "<fazenda>"` | Notas por etapa, com a regra da tela "Notas do agente de NF-e": padrao `TO_RECONCILE` e `TO_POST`, emissao nos ultimos 30 dias. `--stage POSTED` (repetivel) troca a etapa; `--since`/`--until AAAA-MM-DD`, ate 366 dias. |
+| `aegro nfe-agent executions --farm "<fazenda>"` | Ultimas rodadas (`--limit` 1 a 50, padrao 10) com as decisoes por nota: `outcome`, motivo, contas atuais (`currentBillKeys`) e `registrations` (fornecedor, produto e conciliacao que o agente cadastrou). So ve as 50 rodadas mais recentes. |
+| `aegro nfe-agent config --farm "<fazenda>"` | Configuracao do agente na fazenda: `active`, `autonomyLevel`, `shadowMode`, `noteLimit`, `documentTypes`. |
 
 Opcoes do `launch-bill` que replicam a UI web:
 - `--category` (obrigatoria na pratica — aceita nome, id ou key; exige folha `ANALYTIC`)
@@ -217,7 +229,12 @@ lancamentos retroativos.
 ## Fluxo de decisao
 
 ```text
-list (janela recente, --not-launched)
+0. nfe-agent pending: o que o agente de NF-e deixou
+   |- TO_RECONCILE -> resolver cada nota com o motivo do agente (1b em diante)
+   |- TO_POST      -> o agente preparou; revisar e lancar (1b em diante)
+   '- POSTED       -> ja lancada: NUNCA relancar
+        |
+list (janela recente, --not-launched) -> so o que sobrou do passo 0
         |
 1. Escolher a nota -> FICHA DA NOTA (obrigatoria, antes de qualquer pergunta)
         |
@@ -234,6 +251,52 @@ list (janela recente, --not-launched)
 ```
 
 ## Sequencia de passos
+
+### 0. O que o agente de NF-e ja fez
+
+A fazenda pode ter o agente de lancamento de NF-e ativo: ele lanca ou prepara
+notas sozinho. Comece por ele, para conferir so o que ele deixou pendente e
+nunca relancar o que ele lancou:
+
+```bash
+aegro nfe-agent pending --farm "<fazenda>" --env <staging|prod>
+```
+
+A saida (JSON) traz `stageCounts` (todas as etapas do periodo, inclusive
+`POSTED`) e `notes[]` com numero, fornecedor, valor, `stage`, o motivo
+(`stageReasonText`, ou a chave crua em `stageReason` quando o texto vier `null`),
+`lastProcessing` e, quando houver, `suspectedDuplicateBillKey`. Mostre ao usuario
+a contagem por etapa e a lista, e trate nota por nota:
+
+- **`TO_RECONCILE` ("A conciliar")**: o agente nao conseguiu ou desconfiou. Leia
+  o motivo, ponha na ficha (passo 1b) e resolva pelo fluxo a partir dali. Com
+  `suspectedDuplicateBillKey`, a nota pode ja estar lancada: passo 2 antes de
+  qualquer outra coisa.
+- **`TO_POST` ("Para lancar")**: o agente preparou e espera um humano. Revise
+  (ficha, classificacao, conciliacao) e lance pelo passo 5, com `--dry-run`
+  antes do `--execute`.
+- So depois siga para o passo 1 com o que sobrou, pulando as notas ja tratadas
+  aqui.
+
+`truncated: true` quer dizer leitura incompleta, nao "nada pendente": estreite o
+periodo com `--since`/`--until`. Para conferir o que o agente fez (decisoes,
+contas e cadastros em `registrations`):
+`aegro nfe-agent executions --farm "<fazenda>"`. Para a configuracao dele:
+`aegro nfe-agent config --farm "<fazenda>"`.
+
+**Quando o passo 0 nao roda, siga do passo 1 e diga ao usuario que nao deu para
+ver o que o agente fez:**
+
+- `aegro nfe-agent --help` falha: CLI anterior a v0.36.0, sem o grupo. Sugira
+  atualizar (`pip install -U aegro`), mas nao espere por isso.
+- `OAUTH_REQUIRED` (exit 2): a sessao esta so com API key; o agente so responde a
+  login OAuth (`aegro auth login`).
+- `AUTH_ERROR`: o papel do usuario nessa fazenda nao ve o agente.
+- Qualquer outro erro (`FARM_KEY_REJECTED`, `UNKNOWN_NFE_AGENT_SHAPE`) tambem nao
+  quer dizer "nada pendente".
+
+Sem o passo 0, a verificacao de duplicidade (passo 2) segue sendo a protecao
+contra relancar o que o agente lancou.
 
 ### 1. Listar e escolher a nota
 
@@ -277,6 +340,18 @@ Rode `status <doc>` (ou leia `financialEntryMultiplicity`/`relatedBills` do
 ou arquivar, **nunca duplicar**. O guard de duplicidade tambem age no
 `launch-bill` e mostra a(s) conta(s) suspeita(s) (inclusive deletadas — causa
 comum de falso positivo); so use `--force` depois de confirmar que nao e real.
+
+**Nota que o agente de NF-e lancou nao se relanca.** Nota em etapa `POSTED`, ou
+com conta em `currentBillKeys` numa decisao do agente, esta lancada: nunca passe
+por `received-fiscal-documents launch-bill`. Vale mesmo sem conta no `status`:
+nota que o agente deu como entregue num pedido de compra fica `POSTED` so com a
+remessa (`shipmentKey`, `purchaseOrderKey`), e lancar de novo duplica a entrada.
+Para conferir uma nota, com a data de emissao dela:
+
+```bash
+aegro nfe-agent pending --farm "<fazenda>" --stage POSTED --since <AAAA-MM-DD> --until <AAAA-MM-DD>
+aegro nfe-agent executions --farm "<fazenda>" --limit 50
+```
 
 ### 3. Papel da fazenda + natureza fiscal
 
