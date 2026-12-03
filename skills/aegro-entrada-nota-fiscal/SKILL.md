@@ -56,7 +56,8 @@ usuario** disponivel no contexto da sessao:
   valer**: o ambiente e reposto de producao todo dia as 03:15 BRT e o que foi
   lancado la desaparece (ver "Ensaio em staging: o que ele prova").
   A sessao interna **comeca pelo passo 0**: o que o agente de NF-e ja fez e
-  deixou pendente na fazenda, antes de listar qualquer nota.
+  deixou pendente na fazenda, antes de listar qualquer nota (salvo se o usuario
+  pedir para ir direto a lista; ver "Pular o passo 0 a pedido").
 - **Externo — qualquer outro dominio** (cliente operando a propria fazenda):
   opera **direto em producao**. **Nao conduza o cliente a staging** — o ambiente
   existe, nao e segredo, mas nao e o caminho dele. Diario/telemetria nao sao
@@ -283,6 +284,12 @@ periodo com `--since`/`--until`. Para conferir o que o agente fez (decisoes,
 contas e cadastros em `registrations`):
 `aegro nfe-agent executions --farm "<fazenda>"`. Para a configuracao dele:
 `aegro nfe-agent config --farm "<fazenda>"`.
+
+**Pular o passo 0 a pedido.** Se o usuario pedir para ir direto a lista ou
+trabalhar como antes, nao rode o passo 0: siga do passo 1. Continua valendo a
+regra de nunca relancar nota que o agente lancou (passo 2, "Nota que o agente de
+NF-e lancou nao se relanca"), e a verificacao de duplicidade segue sendo a
+protecao.
 
 **Quando o passo 0 nao roda, siga do passo 1 e diga ao usuario que nao deu para
 ver o que o agente fez:**
