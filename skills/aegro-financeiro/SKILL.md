@@ -1166,7 +1166,8 @@ Nao ha valores default. Omitir qualquer um retorna erro 422.
 ### purchase-orders --items e JSON string
 
 O parametro `--items` recebe uma string JSON (nao e flag repetivel). Exemplo:
-`--items '[{"productKey":"element::xyz","quantity":10}]'`
+`--items '[{"elementKey":"element::xyz","quantity":10,"quantityDelivered":0,"measuringUnit":"L","unitAmount":30,"totalAmount":300}]'`
+(`productKey` e item sem os cinco campos obrigatorios saem com exit 4).
 
 ### Filtros usam POST (nao GET)
 
@@ -1236,7 +1237,7 @@ aegro companies create --farm "<fazenda>" --name "Syngenta Brasil" --type PROVID
 # 3. Criar ordem de compra vinculada
 aegro purchase-orders create --farm "<fazenda>" --company-key company::abc123 \
   --order-date 2026-03-15 --gross-amount 25000 \
-  --items '[{"productKey":"element::def456","quantity":200}]' \
+  --items '[{"elementKey":"element::def456","quantity":200,"quantityDelivered":0,"measuringUnit":"L","unitAmount":125,"totalAmount":25000}]' \
   --description "Defensivos safra soja 25/26"
 ```
 
