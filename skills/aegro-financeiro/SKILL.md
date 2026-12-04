@@ -598,15 +598,15 @@ e recusado. A categoria pode ser por produto
 (`--item-category "Fox Xpro=Fungicida"`), que vence a `--financial-category-key`:
 pedido com subtipos de defensivo diferentes precisa de uma por produto. A conta
 e relida (vinculo, pagamento, parcelas e vencimentos, categoria por item) e
-divergencia e `NOT_PERSISTED`. Disponivel a partir da release posterior a
-**0.35.0**; ate la o `create-bill` so faz `NO_PAYMENT` com uma categoria.
+divergencia e `NOT_PERSISTED`. Disponivel a partir da CLI **0.36.0**; ate a
+0.35.0 o `create-bill` so faz `NO_PAYMENT` com uma categoria.
 
 **Rateio por safra no pedido.** `--cost-destination CROP` com `--apportion-crop`
 ou `--crop-prorate-group` (mais `--apportion-asset` opcional) rateia o custo do
 pedido entre safras, e as contas vinculadas herdam esse rateio; `STOCK` (padrao)
 entra no estoque por remessas, com `--stock-location-key`. `--requisition-key`
 liga o pedido a solicitacao de origem. Combinacao que a API recusa sai com exit
-4 antes do POST (release posterior a 0.35.0).
+4 antes do POST (CLI 0.36.0 em diante).
 
 **CRITICO — moeda estrangeira (USD):** a API armazena os valores como recebidos
 e o app **divide pela cotacao** na exibicao. Envie

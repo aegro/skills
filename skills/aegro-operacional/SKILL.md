@@ -609,7 +609,7 @@ aegro purchase-orders create --farm "<fazenda>" --company "<fornecedor>" \
   --cost-destination CROP --apportion-crop "Soja 26/27" --apportion-crop "Milho 27" --dry-run
 ```
 
-Essas flags existem a partir da release do CLI posterior a **0.35.0**; em CLI
+Essas flags existem a partir da CLI **0.36.0**; em CLI
 anterior a opcao e recusada como desconhecida (atualize com `pip install -U aegro`).
 
 **Entrega de pedido e remessa, nao entrada avulsa.** `create-shipment` lanca a
@@ -721,7 +721,7 @@ aegro purchase-orders create-bill --farm "<fazenda>" \
 
 Ate a **0.35.0** o `create-bill` so aceitava `NO_PAYMENT` e uma categoria para
 todos os itens; `PROMPT`/`INSTALLMENT`, `--due-date`, `--bank-account` e
-`--item-category` chegam na release seguinte.
+`--item-category` chegam na **0.36.0**.
 
 ## Orquestracao Entre Dominios
 
