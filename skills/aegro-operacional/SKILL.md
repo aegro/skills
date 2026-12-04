@@ -1,6 +1,6 @@
 ---
 name: aegro-operacional
-requires-cli: 0.28.0
+requires-cli: 0.34.0
 description: >-
   Dominio operacional do Aegro pela CLI — fazendas, autenticacao, agrupadores
   (tags), empresas, pedidos de compra, anexos de arquivo e os links diretos
@@ -297,8 +297,11 @@ nao sao consumidos, e recarregar ou reabrir funciona normalmente.
 | 0 | Sucesso | Operacao concluida |
 | 1 | Erro generico | Falha inesperada, timeout, erro de rede |
 | 2 | Erro de autenticacao | API key invalida, fazenda nao selecionada |
-| 3 | Nao encontrado | Recurso com chave invalida ou inexistente |
+| 3 | Nao encontrado | Escrita (ou leitura que nao e `get`) cuja chave nao existe **nesta fazenda** — pode existir em outra |
 | 4 | Erro de validacao | Campos obrigatorios faltando, formato invalido |
+
+`get` por chave que nao acha o registro pode **sair com 0**, com a frase "... nao
+encontrado(a)" na saida no lugar do JSON. Exit 0 nao prova que achou: leia a saida.
 
 ### Erros em JSON (stderr)
 
@@ -551,6 +554,9 @@ aegro companies list --farm "Fazenda Aegro" --search-text "Bayer"
 | `aegro purchase-orders get <key>` | Busca ordem de compra por chave | `--output` |
 | `aegro purchase-orders list` | Lista ordens de compra | `--company-key`, `--start-date`, `--end-date`, `--search-text`, `--delivery-status`, `--page`, `--env`, `--farm`, `--output` |
 | `aegro purchase-orders create` | Cria ordem de compra | `--order-date` (obrig.), `--currency` (obrig.), `--gross-amount` (obrig.), `--items` (obrig. JSON), `--company-key`, `--description`, `--expected-delivery-date`, `--tag` |
+| `aegro purchase-orders get-internal <key>` | Pedido pela API interna: saldo entregue por item e as remessas (`shippings`) com suas chaves | `--output` |
+| `aegro purchase-orders create-shipment` | Remessa (entrega) vinculada ao pedido, num local de estoque | `--purchase-order-key` (obrig.), `--destination-key` (obrig.), `--items` (JSON, remessa parcial), `--date`, `--destination-type`, `--source-key`, `--dry-run`/`--execute`, `--skip-verify` |
+| `aegro purchase-orders delete-shipment` | Apaga a remessa e os lancamentos de estoque dela | `--shipping-key` (obrig.), `--purchase-order-key` (obrig.), `--dry-run`/`--execute` |
 
 ```bash
 # Criar ordem de compra de defensivos
@@ -565,6 +571,61 @@ aegro purchase-orders create --farm "Fazenda Aegro" \
 # Listar compras de um fornecedor
 aegro purchase-orders list --farm "Fazenda Aegro" --company-key "company::67f2b3c4d5e6a7b8" --start-date 2026-01-01
 ```
+
+**Entrega de pedido e remessa, nao entrada avulsa.** `create-shipment` lanca a
+entrada no local de estoque **e** conta para o `deliveryProgress` do pedido;
+`stock entry` solto nao vincula ao pedido, que fica aberto como se nada tivesse
+chegado. Usa a API interna (`POST /app/rest/shippings`) — exige `aegro auth login`.
+
+- **Remessa integral** (sem `--items`): entrega **todos** os itens do pedido na
+  quantidade pedida, num unico `--destination-key`.
+- **Remessa parcial** (`--items`): so os itens listados, nas quantidades
+  informadas. Cada item e `{"elementKey": "element::<id>", "quantity": N}` ou
+  `{"product": "<nome como esta no pedido>", "quantity": N}`. O nome e resolvido
+  contra os itens **do pedido**, nao contra o catalogo. `quantity` vai ate o
+  saldo pendente do item (`quantity - quantityDelivered`, lido do pedido).
+- **O destino e UM por chamada.** Para dividir uma entrega entre locais, repita o
+  comando com outro `--destination-key`, cada um com a sua parte.
+- `--date` e a data da remessa; omitida, e hoje.
+
+```bash
+# Saldo pendente por item antes de lancar (quantity x quantityDelivered)
+aegro purchase-orders get-internal --farm "<fazenda>" <chave-do-pedido>
+
+# Remessa integral: tudo o que o pedido tem, num local
+aegro purchase-orders create-shipment --farm "<fazenda>" \
+  --purchase-order-key <chave-do-pedido> \
+  --destination-key "stockLocation::<posto>" --dry-run
+aegro purchase-orders create-shipment --farm "<fazenda>" \
+  --purchase-order-key <chave-do-pedido> \
+  --destination-key "stockLocation::<posto>" --execute
+
+# Remessa parcial: 10.000 L de diesel do pedido divididos em 2 remessas de
+# 5.000 L, uma por local de estoque (posto e comboio). Uma chamada por destino.
+aegro purchase-orders create-shipment --farm "<fazenda>" \
+  --purchase-order-key <chave-do-pedido> \
+  --destination-key "stockLocation::<posto>" \
+  --items '[{"product": "Diesel S10", "quantity": 5000}]' --execute
+aegro purchase-orders create-shipment --farm "<fazenda>" \
+  --purchase-order-key <chave-do-pedido> \
+  --destination-key "stockLocation::<comboio>" \
+  --items '[{"elementKey": "element::<id-do-diesel>", "quantity": 5000}]' --execute
+```
+
+O CLI recusa **antes do POST**, com exit 4 e a lista do que corrigir: item que
+nao esta no pedido, `product` que casa com mais de um item (use `elementKey`),
+produto repetido no mesmo `--items` (some numa entrada so), `quantity` zero,
+negativa ou acima do saldo pendente. Depois de gravar, o pedido e relido e as
+quantidades gravadas sao comparadas com as **enviadas**: divergencia e
+`NOT_PERSISTED` com exit 1 — a saida do comando so e sucesso quando a remessa
+existe com as quantidades pedidas. Com exit 1, procure a remessa no
+`get-internal` antes de repetir: a API pode ter gravado e falhado depois, e a
+segunda chamada duplicaria a entrega.
+
+A partir da **v0.34.0** o `--items` existe e a releitura compara as quantidades.
+Em CLI anterior o comando recusa a opcao (`--items` desconhecido): la toda
+remessa e integral, e a entrega dividida entre locais se faz pela tela do app ou
+atualizando o CLI (`pip install -U aegro`).
 
 **Remessa lancada por engano: apague, nao compense.** `delete-shipment` apaga a
 remessa **e** os lancamentos de estoque que ela gerou, no mesmo caminho. Lancar
@@ -608,7 +669,9 @@ aegro purchase-orders create --farm "Fazenda Aegro" \
   --gross-amount 45000.00 \
   --items '[{"elementKey": "element::5a9c2d3e4f5b6a78", "quantity": 500, "unitPrice": 90.00}]'
 
-# 3. Registrar entrada no estoque
+# 3. Registrar entrada no estoque. Compra que veio de pedido entra como remessa
+#    (`purchase-orders create-shipment`, secao purchase-orders): vincula ao
+#    pedido e atualiza o deliveryProgress. `stock entry` e para entrada SEM pedido.
 aegro stock entry --farm "Fazenda Aegro" \
   --element-key "element::5a9c2d3e4f5b6a78" \
   --location-key "stockLocation::abc123" \
@@ -830,15 +893,37 @@ Depois de 5xx ou timeout numa escrita, nesta ordem:
 Erros **4xx** (400, 401, 403, 404, 422) nunca se resolvem repetindo: corrija o
 comando.
 
+### "Nao encontrado" e resposta sem corpo
+
+- **"Nao encontrado" quer dizer "nao existe NESTA fazenda".** A API responde igual
+  para chave inexistente e para chave de outra fazenda, de proposito. Antes de
+  dizer que o registro nao existe, confira a fazenda do comando — `--farm`, ou o
+  `farms select` global, que outra sessao pode ter trocado. CLI recente ja diz na
+  mensagem qual fazenda usou e de onde ela veio.
+- **Nao decida pelo codigo HTTP.** O mesmo "nao encontrado" chega como 204, 404 ou
+  ate 403, conforme o endpoint, e esses codigos estao mudando no servidor. Decida
+  pelo que o CLI diz.
+- **Registro devolvido pode ser de outra fazenda.** Com login OAuth, o `get` por
+  chave de alguns endpoints devolve o registro de outra fazenda do mesmo usuario.
+  Quando o retorno trouxer `farmKey`, compare com a fazenda do comando antes de
+  usar o dado.
+- **Resposta sem corpo numa escrita nunca e confirmacao.** Releia o registro (`get`
+  ou listagem) antes de dizer que gravou. O CLI recusa como erro a maior parte
+  desses casos; nos que ele aceita (excluir, vincular NF-e a contrato), conferir e
+  com voce.
+- **Rota inexistente nao e registro inexistente.** Erro `ROUTE_NOT_FOUND` quer dizer
+  que o servidor nao conhece o endpoint: confira o `--env` e a versao do CLI, e nao
+  conclua nada sobre o registro.
+
 ### Erros Comuns e Diagnostico
 
 | HTTP | Significado | Acao |
 |------|-------------|------|
 | 500 | Erro interno do servidor | Leitura: pode repetir. **Escrita: nao repita — procure o registro primeiro** (ver "Logica de Retry"). Se persistir com os mesmos dados, e achado novo: reporte |
 | 422 | Erro de validacao | Leia a mensagem: em campo de enumeracao e unidade ela **lista os valores aceitos**. Nao faz retry, e nao e bug do servidor |
-| 404/204 | Recurso nao encontrado | Validar formato da chave (`tipo::hexstring`). Chave pode estar errada |
+| 404/204 | Nao existe **nesta fazenda** | Confira a fazenda do comando e o formato da chave (`tipo::hexstring`) — ver acima |
 | 401 | Nao autenticado | Verificar API key com `aegro auth status`. Em **staging**, 401 no inicio do dia e esperado (reset diario) — refazer `aegro auth login --env staging` |
-| 403 | Sem permissao | Token nao tem permissao para a operacao. Solicitar novo token |
+| 403 | Sem permissao — ou, em alguns endpoints, chave de outra fazenda | Confira a fazenda do comando; se for a certa, falta permissao ao token ou ao usuario |
 | Timeout | Sem resposta em 30s | Leitura: pode repetir, a API pode estar lenta. **Escrita: o registro pode ter sido gravado — procure antes de repetir** |
 
 ### Dicas Gerais

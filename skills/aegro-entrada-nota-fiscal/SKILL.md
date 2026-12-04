@@ -459,6 +459,28 @@ estoque). Conduza a conciliacao salvo opt-out explicito:
   errado.
   Nao existindo candidato, ofereca criar o elemento (`aegro elements create-item`)
   ou seguir sem baixa de estoque (explicando a consequencia).
+- **Nota com muitos itens** (ou fazenda com milhares de elementos): resolva
+  TODOS os itens antes de gravar qualquer um, e apresente ao usuario uma tabela
+  unica (codigo, descricao da nota, elemento proposto, unidade da nota x unidade
+  do elemento, fator) para um "sim" so.
+  - No `--item`, passe o **id do elemento** que o `elements list` devolveu
+    (`CODIGO=<id>`), nao o nome: nome parecido com outro do catalogo para o
+    comando por ambiguidade (exit 4). Se o CLI responder "Não resolvi element"
+    para o id, repita so esse item pelo nome exato.
+  - Ate a v0.35.0 cada `--item` por nome rele o catalogo inteiro, e o comando
+    fica minutos **sem imprimir nada**. Silencio nao e travamento: mande no
+    maximo 3 `--item` por chamada e espere terminar. Se a chamada for cortada,
+    rode `items <doc>` e veja o `conciliadoCom` antes de repetir — repita so o
+    que nao gravou.
+  - Itens sem elemento no catalogo: liste-os de uma vez e pergunte, por item, se
+    cria o elemento ou se fica sem conciliar. **Nao crie em serie sem esse sim**:
+    elemento criado errado nao some com a nota, e um item fora ja deixa a conta
+    sem estoque (regra do tudo-ou-nada, abaixo) — nesse caso criar os outros nao
+    compra nada.
+  - Unidade: o elemento novo nasce na unidade em que a fazenda **controla o
+    estoque**, nao na da nota. Unidade da nota diferente da do elemento exige
+    `--conversion-rate CODIGO=fator` no mesmo `conciliate`; sem saber o fator
+    (embalagem, peso do saco), pergunte — nunca use 1.
 - **Livro Caixa (LCDPR)**: se a fazenda tem o modulo, a conta precisa dizer a
   qual **imovel rural** pertence — e isso **nao** e o campo "Produtor".
   `--auto-rural-property` casa a inscricao estadual do DESTINATARIO da nota com
@@ -538,12 +560,27 @@ Descubra o nome exato da categoria com `aegro fin-categories list -s "<trecho>"`
    estouram (ou entram erradas) no `--execute`. Resolva cada nome antes, via
    listagem (`fin-categories list -s`, `elements list -s`, cadastros de
    `/aegro-financeiro`) — nunca confie no dry-run para pegar nome errado.
-2. **Total da conta vs total da nota.** O `launch-bill` monta a conta pelo
-   `value` (soma dos produtos); quando o `totalValue` da nota e maior
-   (frete/impostos/acrescimos), a conta nasce **subvalorizada**. Compare os
-   dois no `items`; divergiu -> na v0.17.0+ o comando **para** e exige o valor
-   explicito: confirme com o operador qual vale e repita o `--dry-run`/
-   `--execute` com `--total <valor>`.
+2. **Total da conta = o que se deve ao fornecedor.** E o "VALOR TOTAL DA NOTA"
+   do DANFE (`vNF` no XML): produtos, menos desconto, mais ICMS-ST, IPI, frete,
+   seguro e outras despesas. Os nomes dos campos enganam: em `items --full`,
+   `value` e esse total, e `totalValue` e o **bruto dos produtos antes do
+   desconto**, que ninguem paga. Quando os totais divergem o comando **para**
+   (exit 4) e exige `--total <valor>`:
+   - **Leia os rotulos pela versao.** Se a mensagem traz o bloco `Composição`,
+     `totalNota` e o total da nota. Sem esse bloco (ate a v0.35.0) os rotulos
+     estao trocados: `totalNota` e o bruto e `valorProdutos` e o total da nota.
+     Passar o `totalNota` dessas versoes em nota com desconto cria conta **maior
+     que a divida**. Na duvida, confira com `value` do `items --full` ou com o
+     DANFE.
+   - **Desconto nao e divergencia.** Ele ja esta abatido no total da nota e nos
+     itens. Nunca suba o `--total` para "fechar" com o bruto.
+   - **Com itens conciliados o total tem de ser a soma dos itens** (`somaItens`),
+     e ST/IPI/frete nao cabem nessa conta. Mostre a diferenca ao operador e
+     deixe ele escolher: (a) `--total <somaItens>`, mantendo itens e estoque, e
+     a diferenca lancada a parte em `/aegro-lancamento-financeiro`; ou (b) sem
+     conciliar, com `--total <total da nota>`, perdendo itens e estoque. Nao
+     escolha (b) sozinho para o comando passar.
+   - Repita `--dry-run` e `--execute` com o mesmo `--total`.
 3. **Quantidades do estoque plausiveis.** Confira `inputs[].amount` do dry-run
    contra a quantidade da nota: distorcao tipo x1000 indica `conversionRate`
    errado persistido na conciliacao (ex. fator 1000 com nota e elemento na
@@ -684,15 +721,17 @@ aegro received-fiscal-documents launch-bill <NUMERO> --category "..." --expense 
 | Conciliacao parcial -> conta **sem baixa de estoque** (tudo-ou-nada). | Concilie **todos** os itens para ter estoque. |
 | Fornecedor recem-criado demora a "aparecer" (consistencia eventual); o CLI contorna buscando por CNPJ. | Se falhar mesmo assim, aguarde ~10s e repita. |
 | Busca por chave de acesso (44 digitos) so olha os 50 documentos mais recentes. | Prefira o **numero** da nota (busca no servidor). |
+| `xml`/`danfe`/`status` que nao acham a nota respondem "nao encontrado" igual para nota de outra fazenda. | Antes de dizer que a nota nao chegou, confira o `--farm`: o grupo pode ter a nota na fazenda do outro CNPJ. |
 | Nota de ENTRADA/RETORNO exige `--revenue`/`--expense` explicito (nao infere). | Siga a secao 3: default e arquivar ou lancar sem pagamento. |
 | Desde a **v0.17.0** o `launch-bill` **bloqueia** NF de nao-compra (59xx/69xx) lancada como **despesa**; em receita nao dispara. | Libere com `--allow-non-purchase` so apos conferir. O guard le so o CFOP — a natureza da operacao continua sendo leitura sua (secao 3). |
 | Nota com item sem quantidade (complementar e afins) cujo dry-run **nao** traz `notaSemQuantidade` no `preview`: o execute devolve `400 Requisicao invalida` so com `correlationId`. | Nao e defeito da nota nem da conciliacao — nao repita variacoes de flags. Lance pela UI (secao 3). |
-| Total divergente (`value` dos produtos x `totalValue` da nota com frete/impostos) **para** o lancamento na v0.17.0+. | Confira os dois no `items` e escolha explicitamente com `--total <valor>`. |
+| Totais divergentes (total da nota x soma dos itens, por ST/IPI/frete) **param** o lancamento. Ate a v0.35.0 a mensagem rotula o bruto dos produtos como `totalNota`. | Checagem 2 da conferencia do dry-run (secao 5): o total e o valor total da nota do DANFE, nunca o bruto; com itens conciliados, o operador decide entre soma dos itens e lancar sem itens. |
+| `conciliate` com varios `--item` por nome fica minutos sem saida em fazenda com milhares de elementos (ate a v0.35.0). | Nao e travamento. Id do elemento no `--item`, no maximo 3 por chamada; cortou, confira `conciliadoCom` no `items` antes de repetir (secao 4). |
 | `--stock-location` **nunca** da baixa de producao — e o estoque de **insumo**, e em nota de receita o comando para (exit 4). | Venda de graos usa `--stock-harvest <asset::silo>` (secao 5b), CLI v0.18.0+. |
 | Apos `--execute` com estoque, o envelope pode sair `partial` com `stockUnverified`. | **Nao relance** — a conta foi criada; faltou a *conferencia*. Confira na UI (Estq. Producao -> Movimentacoes). |
 | Conciliacao pode ter `conversionRate` errado persistido (ex. 1000 com nota e elemento na mesma unidade) — estoque sairia x1000; `--stock-location` -> 422 de cost-apportion. | Checagem 3 da conferencia do dry-run (secao 5): confira `inputs[].amount` vs quantidade da nota; distorcido -> lance sem `--stock-location` e reporte. |
 | Unidade da nota nao reconhecida (ex. SC) gravava `measuringUnit: "ENUM_NOT_FOUND"` em silencio. Na **v0.17.0+** o `conciliate` grava a unidade do **elemento** e o `launch-bill` recusa mapeamento com defeito. | Siga o conserto que o proprio comando indica: `conciliate <doc> --unit CODIGO=un` e/ou `--conversion-rate CODIGO=fator`. O de/para e reusado por (fazenda, fornecedor, item) — fator errado contamina a proxima nota. |
-| Semente pode estar cadastrada em **contagem** (`seed`, `mil sem` ou o saco padrao da cultura: milho `sc60k sem`, soja `sc200k sem`, sorgo `sc500k sem`). A unidade da nota (`SC`, `BAG`, `MIL`) nao diz se a embalagem e de kg ou de sementes, e o CLI nunca deduz. `bag3M sem`/`bag5M sem` sao embalagem de **compra**: valem na nota e na conta, nunca como unidade do elemento. | Dentro da contagem o fator e fixo: nota em bag de 5 milhoes e elemento em `sc200k sem` -> `--conversion-rate CODIGO=25` (4 bags = 100 sacos); nota em sacos de 60 mil e elemento em `mil sem` -> `60`. Cultivar nova vinda de nota em bag: cadastre no saco padrao da cultura, nunca em `bag5M sem`. Entre kg e contagem nao ha fator sem o PMS do lote: pergunte ao operador, nunca use 1. Se o CLI recusar `--unit` com unidade de contagem (exit 4, versao que ainda nao conhece a familia), pare: mantenha a unidade atual, nao troque por `kg` ou `un` e nao crie outra cultivar para contornar (ver `/aegro-estoquista`). |
+| Semente pode estar cadastrada em **contagem** (`seed`, `mil sem` ou o saco padrao da cultura: milho `sc60k sem`, soja `sc200k sem`, sorgo `sc500k sem`). A unidade da nota (`SC`, `BAG`, `MIL`) nao diz se a embalagem e de kg ou de sementes, e o CLI nunca deduz. `bag3M sem`/`bag5M sem` sao embalagem de **compra**: valem na nota e na conta, nunca como unidade do elemento. | Dentro da contagem o fator e fixo: nota em bag de 5 milhoes e elemento em `sc200k sem` -> `--conversion-rate CODIGO=25` (4 bags = 100 sacos); nota em sacos de 60 mil e elemento em `mil sem` -> `60`. Cultivar nova vinda de nota em bag: cadastre no saco padrao da cultura, nunca em `bag5M sem`. Entre kg e contagem nao ha fator sem o PMS do lote: pergunte ao operador, nunca use 1. Se o CLI recusar `--unit` com unidade de contagem (exit 4, versao anterior a 0.35.0, que nao conhece a familia), pare: mantenha a unidade atual, nao troque por `kg` ou `un` e nao crie outra cultivar para contornar (ver `/aegro-estoquista`). |
 | Dry-run serializa localmente e **nao valida nomes no servidor** (categoria/tag/conta com typo passam). | Checagem 1 da conferencia do dry-run (secao 5): resolva cada nome via listagem antes do execute. |
 | `items <numero>` ambiguo pede a key completa mas nao lista os candidatos. | Rode `list` com `--texto <numero>` (ou a janela de datas) para ver os candidatos e escolher a key. |
 | A partir da **v0.24.0** o `launch-bill` e o `launch-purchase-order` anexam a DANFE no proprio create (`--no-attach-danfe` desliga); ate a **v0.23.0** o registro nasce sem anexo e nada avisa. | Na v0.24.0+ **nao anexe de novo** depois de lancar: um `files attach` ali deixa a mesma DANFE duas vezes na conta. Ate a v0.23.0, baixe com `danfe <doc> -o nota.pdf` e anexe com `files attach --entity bill --key bill::<id> --file nota.pdf --execute`. |
