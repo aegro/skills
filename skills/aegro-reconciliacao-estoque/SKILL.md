@@ -58,7 +58,9 @@ Se divergencia != 0, investigar causas.
 
 ### 1. Mapear locais de estoque
 
-Listar armazens/depositos e guardar location_keys.
+Listar armazens/depositos e guardar location_keys. Local que "nao e encontrado"
+pela chave nao existe **nesta fazenda** — pode existir em outra: confira o `--farm`
+antes de tratar como local sumido.
 
 ### 2. Identificar insumo alvo
 
@@ -90,7 +92,11 @@ que nao houve consumo nem entrada.
 **Saldo.** O log **tira** `quantity` do local em `sourceLocationKey` e **poe** no
 local em `destinationLocationKey`; lado ausente e fora do estoque. Some por
 local, convertendo cada log (`quantity.unit`) para a unidade da posicao em
-`stock items`. Destino `company::` e posicao no fornecedor, nao no armazem.
+`stock items`. So converta dentro da mesma grandeza: semente contada (`seed`,
+`mil sem`, `sc60k sem`, `sc200k sem`, `sc500k sem` e as embalagens de compra
+`bag3M sem`/`bag5M sem`, que entram convertidas para a unidade do item) converte
+entre si, **nunca** para `kg` nem para `un`. Saldo de
+semente que mistura massa e contagem e divergencia a explicar, nao soma. Destino `company::` e posicao no fornecedor, nao no armazem.
 `quantity` 0 nao move saldo — e ajuste de valor (juros ou desconto de parcela,
 diferenca de pedido) ou contagem de inventario que bateu: nao conte como compra,
 venda nem devolucao.

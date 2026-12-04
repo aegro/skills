@@ -1,6 +1,6 @@
 ---
 name: aegro-agronomo
-requires-cli: 0.21.0
+requires-cli: 0.35.0
 description: >-
   Dominio agronomico do Aegro pela CLI — safras, talhoes na safra, atividades
   planejadas e realizadas, romaneios de colheita, clima e insumos de producao:
@@ -219,8 +219,8 @@ aegro crop-glebes list --farm "<fazenda>" crop::68dd6719e90f726622b7f549
 **ATENCAO exclusao (`delete-*`):**
 - `delete-activity <ACTIVITY_KEY>` remove a atividade **e, em cascata, seu plano e todas as realizacoes**, estornando o estoque vinculado.
 - `delete-realization <REALIZATION_KEY>` remove uma realizacao **e estorna o estoque dela**; se restarem plano ou outras realizacoes a atividade e mantida, senao e removida junto.
-- A chave da realizacao tem prefixo **`activityLog::`** (nao `activityRealization::`) - e o valor que vem no campo `key` de `activities realizations` / `get-realization`. Prefixo errado retorna 404, indistinguivel de "nao existe".
-- E **exclusao logica (soft-delete)**: sai das listagens, mas nao ha como desfazer pela API — trate como irreversivel. Chave desconhecida ou de outra fazenda retorna 404.
+- A chave da realizacao tem prefixo **`activityLog::`** (nao `activityRealization::`) - e o valor que vem no campo `key` de `activities realizations` / `get-realization`. Prefixo errado responde "nao encontrado", igual a chave que nao existe.
+- E **exclusao logica (soft-delete)**: sai das listagens, mas nao ha como desfazer pela API — trate como irreversivel. Chave desconhecida ou de outra fazenda responde "nao encontrado": confira o `--farm` antes de concluir que a atividade nao existe.
 - **`get`/`get-realization` por chave AINDA retornam o registro excluido**, sem nenhum marcador de exclusao. Para confirmar que a exclusao aconteceu, consulte a **listagem** (`activities list` / `activities realizations`) — nunca o get por chave.
 - **Sem `AEGRO_SAFE_MODE=1` nao ha trava: `delete-*` sem flag nenhuma apaga na hora**, sem preview e sem confirmacao. Com `AEGRO_SAFE_MODE=1`, escrever exige `--execute` e `--farm` explicito (senao `SAFE_MODE_BLOCKED` / `IMPLICIT_FARM_BLOCKED`).
 - O `--dry-run` **so imprime a requisicao que seria enviada** - nao chama o servidor, entao nao confirma que a chave existe, que ela e daquela fazenda, nem quanta coisa a cascata vai levar junto. Para prever de verdade **o que sera apagado**, consulte antes: `activities get <ACTIVITY_KEY>` e `activities realizations --activity-key <ACTIVITY_KEY>`.
@@ -363,10 +363,9 @@ aegro activities delete-realization activityLog::68dd6730e90f726622b7f560 --exec
 | `harvest-logs create` | ver parametros abaixo |
 | `harvest-logs update <key>` | posicional, `--body` (PATCH parcial). Mutacao: `--dry-run`/`--execute`, `--farm` |
 
-**`get` prova que o romaneio existe.** Romaneio excluido na tela responde **204**,
-o mesmo terminal de chave inexistente — nao mais 200 com o corpo. Entao 200 no
-`get` e confirmacao de que o registro esta vigente, e `update` sobre excluido
-responde 404 sem tocar no dado.
+**`get` prova que o romaneio existe.** Romaneio excluido na tela responde "nao
+encontrado", igual a chave inexistente ou de outra fazenda. Entao romaneio devolvido
+pelo `get` esta vigente, e `update` sobre excluido falha sem tocar no dado.
 
 **Parametros `create`:** `--crop-key` (obrig.), `--date` (obrig., YYYY-MM-DD), `--crop-glebe` (repetivel),
 `--seed-key` (obrig.), `--calculation-mode` (`AUTOMATIC`/`MANUAL`), `--destination-key`,
@@ -614,7 +613,7 @@ aegro weather create --farm "<fazenda>" --weather-station-key asset::<id da esta
 | `elements list` | `--category` (repetivel), `--type` (repetivel), `--page` |
 | `elements create-defensive` | `--name` (obrig.), `--type` (obrig.), `--unit` (obrig.), `--manufacturer`, `--observations` |
 | `elements create-fertilizer` | `--name` (obrig.), `--unit` (obrig.), `--manufacturer`, `--observations` |
-| `elements create-seed` | `--name` (obrig.), `--type` (obrig.), `--unit` (obrig.), `--manufacturer`, `--observations` |
+| `elements create-seed` | `--name` (obrig.), `--type` (obrig.), `--unit` (obrig.: massa como `kg`, ou contagem: `seed`, `mil sem` ou o saco padrao da cultura — milho `sc60k sem`, soja `sc200k sem`, sorgo `sc500k sem`; `bag3M sem`/`bag5M sem` sao embalagem de compra e o CLI recusa como unidade, exit 4), `--manufacturer`, `--observations` |
 
 Categorias agro: `SEED`, `DEFENSIVE`, `FERTILIZER`.
 
@@ -624,6 +623,7 @@ aegro elements list --farm "<fazenda>" --category DEFENSIVE --type HERBICIDE
 aegro elements create-defensive --farm "<fazenda>" --name "Roundup Original" --type HERBICIDE --unit L --manufacturer Monsanto
 aegro elements create-fertilizer --farm "<fazenda>" --name "MAP Granulado" --unit kg --manufacturer Mosaic
 aegro elements create-seed --farm "<fazenda>" --name "TMG 2381 IPRO" --type SOY --unit kg --manufacturer TMG
+aegro elements create-seed --farm "<fazenda>" --name "AG 8480 PRO4" --type CORN --unit "sc60k sem"
 ```
 
 **Opcao global:** Todos os comandos aceitam `--output` / `-o` com `json` (padrao), `table` ou `csv`.
@@ -665,6 +665,27 @@ hectare. Dose x area: 2,5 L/ha em 50 ha e `125 L`; o Aegro calcula a dose
 dividindo pela area. Unidade por area (`L/HA`, `KG/HA`) volta 422: refaca a
 conta, nao troque so a unidade. Na realizacao com local, e esse total que sai
 do estoque.
+
+Semente contada (elemento em `seed`, `mil sem` ou no saco padrao da cultura:
+milho `sc60k sem`, soja `sc200k sem`, sorgo `sc500k sem`): a dose do plantio e
+sempre em sementes/ha e o
+`amount` e o total numa unidade da familia — 60 mil sementes/ha em 100 ha e
+`{"magnitude": 6000, "unit": "mil sem"}` (= 100 `sc60k sem`). Qualquer
+unidade da familia serve no `amount`, mesmo diferente da do elemento (como
+`mil sem` num elemento em `sc60k sem`): o Aegro converte para a unidade do elemento na baixa
+de estoque e no custo. A familia converte so entre si; **nunca** mande `kg` nem `un` para semente contada, nem
+contagem para semente pesada: sem o PMS do lote nao ha fator.
+
+`bag3M sem` e `bag5M sem` sao **embalagens de compra**, nunca a unidade do
+elemento (o CLI recusa no `create-seed`/`update-seed`; o Aegro responde 422).
+"Comprei 4 bags de 5 milhoes" de soja: cadastre a cultivar em `sc200k sem` e
+lance a compra em `bag5M sem` na conta a pagar ou na conciliacao da NF-e — o
+Aegro converte para a unidade do item (4 `bag5M sem` = 100 `sc200k sem`).
+
+Cultivar ja cadastrada em massa (ou `un`) nao passa para contagem: o Aegro
+recusa trocar a unidade de grandeza. Siga na unidade dela e nao cadastre outra
+cultivar em contagem para contornar. Recusa de CLI (exit 4) ou de fazenda sem a
+contagem liberada: ver `/aegro-estoquista`.
 
 Use `elementKey` + `amount`. Nao use `productKey` (campo de compras) nem
 `quantity` em atividades. Rode `--dry-run` antes e, apos executar, confira os
@@ -743,7 +764,7 @@ interface web**: corrija o valor que a resposta nomeia.
 3. **Confundir `plan` com `get-plan`:**
    - `activities plan <ACTIVITY_KEY>` → endpoint `/activities/{key}/plan`
    - `activities get-plan <PLAN_KEY>` → endpoint `/activities/plans/{key}`
-   - Chave errada = 404 ou dados incorretos.
+   - Chave errada = "nao encontrado" ou dados de outro registro.
 
 4. **Produtividade pelo peso errado:** use o liquido (depois dos descontos). O
    descontado (`totalDiscountedWeight`) e a soma dos descontos, e o produto ainda
