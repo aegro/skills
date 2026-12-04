@@ -567,7 +567,7 @@ aegro purchase-orders create --farm "Fazenda Aegro" \
   --currency BRL \
   --gross-amount 45000.00 \
   --description "Defensivos safra 25/26 - lote 1" \
-  --items '[{"elementKey": "element::5a9c2d3e4f5b6a78", "quantity": 500, "unitPrice": 90.00}]'
+  --items '[{"elementKey": "element::5a9c2d3e4f5b6a78", "quantity": 500, "quantityDelivered": 0, "measuringUnit": "L", "unitAmount": 90.00, "totalAmount": 45000.00}]'
 
 # Listar compras de um fornecedor
 aegro purchase-orders list --farm "Fazenda Aegro" --company-key "company::67f2b3c4d5e6a7b8" --start-date 2026-01-01
@@ -749,7 +749,7 @@ aegro purchase-orders create --farm "Fazenda Aegro" \
   --order-date "2026-03-13" \
   --currency BRL \
   --gross-amount 45000.00 \
-  --items '[{"elementKey": "element::5a9c2d3e4f5b6a78", "quantity": 500, "unitPrice": 90.00}]'
+  --items '[{"elementKey": "element::5a9c2d3e4f5b6a78", "quantity": 500, "quantityDelivered": 0, "measuringUnit": "L", "unitAmount": 90.00, "totalAmount": 45000.00}]'
 
 # 3. Registrar entrada no estoque. Compra que veio de pedido entra como remessa
 #    (`purchase-orders create-shipment`, secao purchase-orders): vincula ao
