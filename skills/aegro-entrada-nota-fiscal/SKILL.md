@@ -492,8 +492,11 @@ Descubra o nome exato da categoria com `aegro fin-categories list -s "<trecho>"`
      DANFE.
    - **Desconto nao e divergencia.** Ele ja esta abatido no total da nota e nos
      itens. Nunca suba o `--total` para "fechar" com o bruto.
-   - **Com itens conciliados o total tem de ser a soma dos itens** (`somaItens`),
-     e ST/IPI/frete nao cabem nessa conta. Mostre a diferenca ao operador e
+   - **Com itens conciliados o total tem de ser a soma dos itens** (`somaItens`).
+     O valor de cada item ja traz frete, seguro, IPI e ICMS-ST e ja abate o
+     desconto, entao a soma costuma **bater** com o total da nota; nao espere
+     divergencia so porque a nota tem frete ou imposto. Quando sobra diferenca,
+     ela nao cabe nessa conta. Mostre a diferenca ao operador e
      deixe ele escolher: (a) `--total <somaItens>`, mantendo itens e estoque, e
      a diferenca lancada a parte em `/aegro-lancamento-financeiro`; ou (b) sem
      conciliar, com `--total <total da nota>`, perdendo itens e estoque. Nao
@@ -643,7 +646,7 @@ aegro received-fiscal-documents launch-bill <NUMERO> --category "..." --expense 
 | Nota de ENTRADA/RETORNO exige `--revenue`/`--expense` explicito (nao infere). | Siga a secao 3: default e arquivar ou lancar sem pagamento. |
 | Desde a **v0.17.0** o `launch-bill` **bloqueia** NF de nao-compra (59xx/69xx) lancada como **despesa**; em receita nao dispara. | Libere com `--allow-non-purchase` so apos conferir. O guard le so o CFOP — a natureza da operacao continua sendo leitura sua (secao 3). |
 | Nota com item sem quantidade (complementar e afins) cujo dry-run **nao** traz `notaSemQuantidade` no `preview`: o execute devolve `400 Requisicao invalida` so com `correlationId`. | Nao e defeito da nota nem da conciliacao — nao repita variacoes de flags. Lance pela UI (secao 3). |
-| Totais divergentes (total da nota x soma dos itens, por ST/IPI/frete) **param** o lancamento. Ate a v0.35.0 a mensagem rotula o bruto dos produtos como `totalNota`. | Checagem 2 da conferencia do dry-run (secao 5): o total e o valor total da nota do DANFE, nunca o bruto; com itens conciliados, o operador decide entre soma dos itens e lancar sem itens. |
+| Totais divergentes (total da nota x soma dos itens) **param** o lancamento. Frete, IPI e ST ja vem dentro do valor do item e sozinhos nao causam isso. Ate a v0.35.0 a mensagem rotula o bruto dos produtos como `totalNota`. | Checagem 2 da conferencia do dry-run (secao 5): o total e o valor total da nota do DANFE, nunca o bruto; com itens conciliados, o operador decide entre soma dos itens e lancar sem itens. |
 | `conciliate` com varios `--item` por nome fica minutos sem saida em fazenda com milhares de elementos (ate a v0.35.0). | Nao e travamento. Id do elemento no `--item`, no maximo 3 por chamada; cortou, confira `conciliadoCom` no `items` antes de repetir (secao 4). |
 | `--stock-location` **nunca** da baixa de producao — e o estoque de **insumo**, e em nota de receita o comando para (exit 4). | Venda de graos usa `--stock-harvest <asset::silo>` (secao 5b), CLI v0.18.0+. |
 | Apos `--execute` com estoque, o envelope pode sair `partial` com `stockUnverified`. | **Nao relance** — a conta foi criada; faltou a *conferencia*. Confira na UI (Estq. Producao -> Movimentacoes). |
