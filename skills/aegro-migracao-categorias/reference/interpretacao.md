@@ -182,7 +182,7 @@ pula o que tem `ok: true`.
 | `noop-suspected` | Respondeu 200 com a categoria **antiga** no corpo | Concentrado em recorrentes: servidor sem a correcao de recorrente — pare e replaneje com `--no-allow-recurrent` (4.1). Fora delas, e a causa sem nome (4.1). Rode o `verify` |
 | falha com `status: 204` | Resposta **sem corpo**: nada gravou. O CLI atual registra como falha (em geral `rejected`); antes da 0.25.0 entrava como `ok` | Concentrado em receita com itens + rateio de safra, ou em rateio de local fora da listagem: servidor antigo — pare e replaneje com o escape da classe (4.1). Fora delas, e causa nova: **pare** e junte as chaves |
 | `financial-close` | Fechamento financeiro recusou | Inesperado: o guard so reprova mudanca de saldo, e trocar categoria nao muda saldo. Reporte |
-| `not-found` | 404 | A conta sumiu entre o plano e a escrita. Replaneje |
+| `not-found` | A conta nao foi encontrada **nesta fazenda** | Sumiu entre o plano e a escrita, ou o comando rodou noutra fazenda que a do plano. Confira o `--farm` e replaneje |
 | `server` | 5xx | Ja teve retry com backoff. Se persistir, pare |
 | `rejected` | Outro 4xx | Leia a mensagem; provavelmente dado especifico daquela conta |
 
