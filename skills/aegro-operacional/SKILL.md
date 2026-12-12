@@ -754,7 +754,6 @@ aegro purchase-orders create --farm "Fazenda Aegro" \
 # 3. Registrar entrada no estoque. Compra que veio de pedido entra como remessa
 #    (`purchase-orders create-shipment`, secao purchase-orders): vincula ao
 #    pedido e atualiza o deliveryProgress. `stock entry` e para entrada SEM pedido.
-#    Nao tem --dry-run: grava na hora, entao confirme os valores antes.
 aegro stock entry --farm "Fazenda Aegro" \
   --element-key "element::5a9c2d3e4f5b6a78" \
   --quantity 500 --unit L --date "2026-03-15" \
