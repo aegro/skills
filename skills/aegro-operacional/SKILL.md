@@ -758,7 +758,13 @@ aegro stock entry --farm "Fazenda Aegro" \
   --element-key "element::5a9c2d3e4f5b6a78" \
   --quantity 500 --unit L --date "2026-03-15" \
   --amount 45000.00 --currency BRL \
-  --dest-key "stockLocation::abc123"
+  --dest-key "stockLocation::abc123" --dry-run
+# Usuario conferiu e aprovou o ensaio? Grave:
+aegro stock entry --farm "Fazenda Aegro" \
+  --element-key "element::5a9c2d3e4f5b6a78" \
+  --quantity 500 --unit L --date "2026-03-15" \
+  --amount 45000.00 --currency BRL \
+  --dest-key "stockLocation::abc123" --execute
 
 # 4. Lancamento financeiro VINCULADO ao pedido, com as parcelas a pagar.
 # `financial create-bill` aqui criaria uma conta solta, sem o vinculo com o
