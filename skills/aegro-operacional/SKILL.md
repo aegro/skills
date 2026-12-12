@@ -754,11 +754,12 @@ aegro purchase-orders create --farm "Fazenda Aegro" \
 # 3. Registrar entrada no estoque. Compra que veio de pedido entra como remessa
 #    (`purchase-orders create-shipment`, secao purchase-orders): vincula ao
 #    pedido e atualiza o deliveryProgress. `stock entry` e para entrada SEM pedido.
+#    Nao tem --dry-run: grava na hora, entao confirme os valores antes.
 aegro stock entry --farm "Fazenda Aegro" \
   --element-key "element::5a9c2d3e4f5b6a78" \
-  --location-key "stockLocation::abc123" \
-  --quantity 500 \
-  --date "2026-03-15"
+  --quantity 500 --unit L --date "2026-03-15" \
+  --amount 45000.00 --currency BRL \
+  --dest-key "stockLocation::abc123"
 
 # 4. Lancamento financeiro VINCULADO ao pedido, com as parcelas a pagar.
 # `financial create-bill` aqui criaria uma conta solta, sem o vinculo com o
@@ -811,11 +812,22 @@ harvest-logs create (registra romaneio de colheita)
 
 ```bash
 # 1. Registrar colheita
+# Romaneio: o modo depende da CLI instalada e a umidade entra como desconto
+# (--discount), nunca como teor; siga /aegro-agronomo. O MANUAL abaixo vale em
+# qualquer versao.
 aegro harvest-logs create --farm "Fazenda Aegro" \
-  --crop-key "crop::68dd6719e90f726622b7f549" \
-  --date "2026-03-10" \
-  --gross-weight 32000 \
-  --humidity 14.5
+  --crop-key "crop::68dd6719e90f726622b7f549" --date "2026-03-10" \
+  --seed-key "element::<semente>" --calculation-mode MANUAL \
+  --gross-weight 32000 --tare-weight 12000 --product-weight 20000 \
+  --discounted-weight 440 --net-weight 19560 \
+  --discount "Umidade=340kg" --discount "Impureza=100kg" --dry-run
+# Usuario conferiu e aprovou o ensaio? Grave:
+aegro harvest-logs create --farm "Fazenda Aegro" \
+  --crop-key "crop::68dd6719e90f726622b7f549" --date "2026-03-10" \
+  --seed-key "element::<semente>" --calculation-mode MANUAL \
+  --gross-weight 32000 --tare-weight 12000 --product-weight 20000 \
+  --discounted-weight 440 --net-weight 19560 \
+  --discount "Umidade=340kg" --discount "Impureza=100kg" --execute
 
 # 2. Gerar conta a receber (venda do grao)
 # SEMPRE --dry-run primeiro; --execute so apos o usuario conferir o plano.
