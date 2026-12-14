@@ -10,8 +10,9 @@ description: >-
   propria sessao - o que foi pedido e o que o agente executou. Use quando o
   usuario pedir "manda isso pro time", "reporta esse erro", "abre um ticket
   disso", "isso nao funcionou, avisa o pessoal", "compila o feedback da
-  sessao"; EN "report this to the dev team",
-  "open a ticket", "send session feedback". Use tambem por conta propria, sem
+  sessao", "posta no canal do CLI", "manda no cross-aegro-cli"; EN "report
+  this to the dev team", "open a ticket", "send session feedback", "post it in
+  the CLI channel". Use tambem por conta propria, sem
   esperar o pedido, quando um comando `aegro` falhar e nem o caminho documentado
   nem as voltas tentadas entregarem o resultado: registre o item na hora,
   enquanto o contexto existe, e ofereca o envio ao fim. NAO use para suporte a
@@ -36,8 +37,10 @@ Esta skill **nao faz commit, nao abre PR, nao abre issue e nao escreve em
 repositorio nenhum**. Quem abre o Ticket de Suporte no GitHub e **so o Suporte**,
 depois de triar - vale para todo mundo, inclusive quem tem acesso ao
 repositorio. O que esta skill entrega e o **chamado pronto** para o Suporte; o
-doc da sessao fica **local**. Nunca mensagem privada para uma pessoa: o destino
-e sempre o chamado do Suporte.
+doc da sessao fica **local**. Nunca mensagem privada para uma pessoa e nunca
+post em canal do Slack, inclusive o `#cross-aegro-cli`: o destino e sempre o
+chamado do Suporte. Vale tambem quando o usuario pede para postar no canal e
+quando a sessao tem ferramenta de Slack.
 
 ## Quando usar
 
@@ -316,7 +319,12 @@ repositorio. Abrir a issue direto pula a triagem.
    ficam sempre - e cite o caminho do doc local.
 3. **Nao abra o chamado pelo usuario**, nem com ferramenta de Slack na sessao: o
    chamado sai em nome de quem viveu a sessao, pelo fluxo do canal.
-4. Mantenha `> Entrega: pendente - aguardando chamado` ate o usuario confirmar
+4. **Pediram para postar no canal** ("posta no cross-aegro-cli", "manda no canal
+   do CLI")? Nao poste. Diga ao usuario que post em canal nao vira ticket: fica
+   sem triagem, sem prazo e fora da automacao que corrige o CLI. Em seguida
+   entregue o bloco do chamado como no item 1. O `#cross-aegro-cli` serve para
+   conversa e duvida de uso, nao para reportar problema.
+5. Mantenha `> Entrega: pendente - aguardando chamado` ate o usuario confirmar
    que abriu; entao registre `chamado aberto AAAA-MM-DD (N itens)`.
 
 Nunca deixe a sessao em "pendente" silencioso: diga o caminho do doc local e o
@@ -352,6 +360,9 @@ AAAA-MM-DD (N itens)` depois que o cliente confirmar que mandou.
   siga. Se o aviso existia mas era ambiguo, ai sim e item de `skill`.
 - **Abrir a issue no GitHub direto**, mesmo com acesso: quem abre e o Suporte.
 - **Mensagem privada para uma pessoa.** O destino e o chamado do Suporte.
+- **Postar o feedback em canal do Slack**, `#cross-aegro-cli` incluido, mesmo a
+  pedido do usuario ou com ferramenta de Slack na sessao. O que vai para canal
+  fica sem triagem e sem prazo: entregue o bloco do chamado.
 
 ## Limitacoes
 
