@@ -1,6 +1,6 @@
 ---
 name: aegro-financeiro
-requires-cli: 0.30.1
+requires-cli: 0.37.0
 description: >-
   Referencia do dominio financeiro do Aegro pela CLI — lancamentos (bills),
   parcelas, categorias, contas bancarias, empresas, pedidos de compra e
@@ -296,6 +296,14 @@ aegro financial create-bill --farm "<fazenda>" \
   --file ./nota.pdf --execute` (append com releitura de conferencia) a um
   `update-bill --attach` (que tambem funciona, mas mistura duas mutacoes).
 - Consultar: `aegro files list-attachments --entity bill --key bill::<id>`.
+- Salvar o arquivo no disco: `aegro files download --farm "<fazenda>" --entity bill --key bill::<id> --output-dir <pasta>`
+  (CLI v0.37.0+; a pasta precisa existir). Anexo da parcela e outra lista:
+  `--entity installment`. Regras de lote, pasta e versao do CLI em
+  /aegro-operacional (secao `files`).
+- **"Baixar" tem dois sentidos.** Boleto, PDF ou anexo: salve o arquivo
+  (`files download`, so leitura) e diga que o pagamento nao foi baixado. Parcela
+  ou conta ("baixa as parcelas de ontem"): e baixa de pagamento, uma escrita;
+  confirme com o usuario antes. Nunca de baixa por suposicao.
 - **Conta vinda de NF-e ja chega com a DANFE.** A partir da **v0.24.0** o
   `received-fiscal-documents launch-bill` anexa no proprio create; anexar de
   novo deixa a mesma DANFE duas vezes. Ate a **v0.23.0** ela nasce sem anexo —
