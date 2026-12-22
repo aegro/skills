@@ -1,6 +1,6 @@
 ---
 name: aegro-financeiro
-requires-cli: 0.30.1
+requires-cli: 0.37.0
 description: >-
   Referencia do dominio financeiro do Aegro pela CLI — lancamentos (bills),
   parcelas, categorias, contas bancarias, empresas, pedidos de compra e
@@ -297,7 +297,7 @@ aegro financial create-bill --farm "<fazenda>" \
   `update-bill --attach` (que tambem funciona, mas mistura duas mutacoes).
 - Consultar: `aegro files list-attachments --entity bill --key bill::<id>`.
 - Salvar o arquivo no disco: `aegro files download --farm "<fazenda>" --entity bill --key bill::<id> --output-dir <pasta>`
-  (a pasta precisa existir). Anexo da parcela e outra lista:
+  (CLI v0.37.0+; a pasta precisa existir). Anexo da parcela e outra lista:
   `--entity installment`. Regras de lote, pasta e versao do CLI em
   /aegro-operacional (secao `files`).
 - **"Baixar" tem dois sentidos.** Boleto, PDF ou anexo: salve o arquivo

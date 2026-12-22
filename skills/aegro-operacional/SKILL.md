@@ -1,6 +1,6 @@
 ---
 name: aegro-operacional
-requires-cli: 0.34.0
+requires-cli: 0.37.0
 description: >-
   Dominio operacional do Aegro pela CLI — fazendas, autenticacao, agrupadores
   (tags), empresas, pedidos de compra, anexos de arquivo e os links diretos
@@ -480,8 +480,8 @@ cada arquivo gravado.
 - **Exit 3 em registro que voce acabou de ler**: confira o `--farm` antes de
   dizer que o arquivo sumiu. Com login, conta de outra fazenda do usuario
   aparece na leitura, mas o anexo dela nao baixa.
-- **`aegro files download --help` falha**: a CLI instalada e anterior ao comando.
-  Peca a atualizacao (`uv tool install aegro@latest --force` ou
+- **`aegro files download --help` falha**: CLI anterior a **v0.37.0**, sem o
+  comando. Peca a atualizacao (`uv tool install aegro@latest --force` ou
   `pip install -U aegro`); ate la, o usuario abre o arquivo pela tela do app.
 
 ### tags (= Agrupadores)
