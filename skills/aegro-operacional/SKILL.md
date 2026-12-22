@@ -7,9 +7,10 @@ description: >-
   que abrem a entidade no app. E a skill de orquestracao: define a fazenda
   explicita em toda escrita e as regras que valem entre dominios. Use quando
   pedirem "trocar de fazenda", "listar fazendas", "criar agrupador", "anexar
-  arquivo", "gerar o link do lancamento", "pedido de compra"; EN "switch
-  farm", "attach a file". NAO use para lancar conta (use /aegro-financeiro)
-  nem para atividade de campo (use /aegro-agronomo).
+  arquivo", "baixar o PDF anexado", "salvar os boletos das contas numa pasta",
+  "gerar o link do lancamento", "pedido de compra"; EN "switch farm", "attach a
+  file", "download an attachment". NAO use para lancar conta (use
+  /aegro-financeiro) nem para atividade de campo (use /aegro-agronomo).
 ---
 
 # Dominio Operacional
@@ -393,8 +394,10 @@ com API key o comando falha cedo (exit 2), antes de escrever qualquer coisa.
 | `aegro files upload` | Sobe um arquivo e devolve `url` (chave S3) e `urlFull` (download) | `--file/-f`, `--content-type`, `--execute` |
 | `aegro files attach` | Vincula arquivo(s) a uma entidade existente | `--entity`, `--key`, `--file/-f` (sobe e vincula) ou `--url` (vincula chave S3 ja subida), `--execute` |
 | `aegro files list-attachments` | Lista os anexos de uma entidade | `--entity`, `--key` |
+| `aegro files download` | Grava no disco os anexos de conta, parcela ou pedido de compra | `--entity`, `--key`, `--output-dir/-d` (pasta que ja existe), `--position`, `--overwrite` |
 
-Entidades aceitas em `--entity` (prefixo da `--key` entre parenteses):
+Entidades aceitas em `--entity` para vincular e listar (prefixo da `--key`
+entre parenteses):
 `realization` (`activityLog::`), `fuel-supply` e `maintenance`
 (`assetEvent::`), `bill`, `purchase-order`, `purchase-requisition`,
 `harvest-log`, `asset`, `element`, `bank-transfer`, `livestock-lot`.
@@ -445,6 +448,41 @@ Regras que evitam retrabalho:
   `elements list` significa que NAO vai funcionar — e isso vale para pouco mais
   da metade do catalogo, com FERTILIZER perto de 100%. Detalhe por categoria em
   `/aegro-estoquista`.
+
+**Baixar anexos (`files download`).** So leitura, pela API publica: funciona com
+login e com API key que tenha a leitura da entidade. Aceita `bill`,
+`installment` e `purchase-order`; anexo de outra entidade se abre pela tela do
+app.
+
+```bash
+mkdir -p "./anexos/<id>"
+aegro files download --farm "<fazenda>" --entity bill --key bill::<id> \
+  --output-dir "./anexos/<id>"
+```
+
+A saida traz a `key` do registro e, em `items`, `position`, `name` e `path` de
+cada arquivo gravado.
+
+- **Conta e parcela guardam anexos em listas separadas.** `items` vazio (exit 0)
+  numa nao prova que o boleto nao existe: da conta, procure nas parcelas
+  (`financial installments --bill-key`); da parcela, procure na conta (`billKey`).
+  So depois diga ao usuario que nao ha arquivo.
+- **Em lote, filtre antes.** `financial bills`, `financial installments` e
+  `purchase-orders list` ja devolvem `files` em cada item: baixe so de quem tem
+  `files` preenchido, percorrendo todas as paginas.
+- **Uma pasta por registro.** Nomes se repetem entre contas (`boleto.pdf`), e o
+  comando recusa arquivo que ja existe (exit 4). Nao resolva com `--overwrite`:
+  o boleto de uma conta substitui o de outra.
+- **A API nao diz qual anexo e o boleto**: nota, boleto e comprovante vem juntos.
+  Abra o arquivo antes de afirmar o que ele e.
+- **`--position` conta a partir de 0 na lista `files` do registro**, nao na
+  ordem do `files list-attachments`. Sem a flag, baixa todos.
+- **Exit 3 em registro que voce acabou de ler**: confira o `--farm` antes de
+  dizer que o arquivo sumiu. Com login, conta de outra fazenda do usuario
+  aparece na leitura, mas o anexo dela nao baixa.
+- **`aegro files download --help` falha**: a CLI instalada e anterior ao comando.
+  Peca a atualizacao (`uv tool install aegro@latest --force` ou
+  `pip install -U aegro`); ate la, o usuario abre o arquivo pela tela do app.
 
 ### tags (= Agrupadores)
 
